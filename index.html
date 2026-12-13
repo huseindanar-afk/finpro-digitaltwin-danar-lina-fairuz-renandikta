@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital Twin KIPP IKN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.119.0/Build/Cesium/Widgets/widgets.css">
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.119.0/Build/Cesium/Cesium.js"></script>
+<style>
+:root{
+  --ink:#1d1d1f;--mut:#6e6e73;--line:rgba(0,0,0,.09);--card:rgba(255,255,255,.88);
+  --acc:#0071e3;--acc-soft:rgba(0,113,227,.10);--orange:#ff7a1a;--rain:#32a0ff;--pm:#8e5cf7;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter",system-ui,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#f5f5f7;color:var(--ink);font:14px/1.45 var(--font);-webkit-font-smoothing:antialiased}
+#map{position:absolute;inset:0}
+.cesium-viewer-bottom,.cesium-viewer-toolbar,.cesium-viewer-infoBoxContainer,.cesium-viewer-selectionIndicatorContainer{display:none!important}
+.card{background:var(--card);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);
+  border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.12)}
+#top{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;z-index:5;pointer-events:none}
+#top>*{pointer-events:auto}
+.title{display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px}
+.mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#0071e3,#5ac8fa);color:#fff;display:grid;place-items:center;font-weight:700;font-size:12px;letter-spacing:.3px}
+.title b{display:block;font-size:15px;font-weight:600;letter-spacing:-.01em}.title small{color:var(--mut);font-size:12px}
+.bar{display:flex;gap:6px;align-items:center;padding:6px;border-radius:999px}
+.chip{border:0;background:transparent;color:var(--mut);font:500 13px var(--font);padding:7px 13px;border-radius:999px;cursor:pointer;transition:.15s}
+.chip[aria-pressed=true]{background:var(--acc);color:#fff}
+.chip:disabled{opacity:.4;cursor:not-allowed}
+.chip:not([aria-pressed=true]):not(:disabled):hover{background:var(--acc-soft);color:var(--acc)}
+.sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.seg{display:flex;background:rgba(0,0,0,.06);border-radius:999px;padding:2px}
+.seg button{border:0;background:transparent;font:500 12px var(--font);color:var(--mut);padding:5px 11px;border-radius:999px;cursor:pointer}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.icon{border:0;background:var(--acc-soft);color:var(--acc);width:30px;height:30px;border-radius:50%;cursor:pointer;display:grid;place-items:center}
+.icon:hover{background:var(--acc);color:#fff}
+.clock{display:flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;font-weight:600;font-variant-numeric:tabular-nums}
+.dot{width:8px;height:8px;border-radius:50%;background:#30d158;box-shadow:0 0 0 3px rgba(48,209,88,.25)}
+
+#env{position:absolute;top:80px;right:12px;width:300px;padding:18px;z-index:5;max-height:calc(100% - 270px);overflow:auto}
+#env h2,#attr h2{margin:0 0 4px;font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--acc-soft);color:var(--acc);margin-left:6px;text-transform:none;letter-spacing:0}
+.tag.live{background:rgba(48,209,88,.16);color:#1a8f3e}
+.when{font-size:13px;color:var(--mut);margin-bottom:6px}
+.temp{font-size:54px;font-weight:600;letter-spacing:-.04em;line-height:1}.temp span{font-size:22px;color:var(--mut);font-weight:500}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.m{background:rgba(0,0,0,.04);border-radius:12px;padding:9px 11px}
+.m small{display:block;color:var(--mut);font-size:11px}.m b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.sec{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.row{display:flex;justify-content:space-between;padding:3px 0;font-variant-numeric:tabular-nums}.row span{color:var(--mut)}
+.badge{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:600;color:#111;margin-left:6px}
+.src{color:var(--mut);font-size:11.5px;line-height:1.5}
+.btn{width:100%;margin-top:10px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px;font:500 13px var(--font);cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:var(--acc);color:var(--acc)}
+#status{color:#b25e00;font-size:12px;margin-top:8px}
+
+#left{position:absolute;top:80px;left:12px;width:272px;display:flex;flex-direction:column;gap:12px;z-index:6;max-height:calc(100% - 270px);overflow:auto;pointer-events:none}
+#left>*{pointer-events:auto}
+#attr{padding:16px;display:none;position:relative}
+#flood{padding:16px;display:none}
+#flood h2{margin:0 0 4px;font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.lvl{font-size:40px;font-weight:600;letter-spacing:-.03em;line-height:1.1}.lvl span{font-size:18px;color:var(--mut);font-weight:500}
+#f-range{width:100%;margin:10px 0 4px;accent-color:var(--acc)}
+.fbtns{display:flex;gap:8px}.fbtns .btn{margin-top:6px}
+#f-msg{color:#b25e00;font-size:12px;margin-top:6px}
+#f-list{margin-top:6px}
+#f-list div{display:flex;justify-content:space-between;padding:2px 0}
+#attr table{width:100%;border-collapse:collapse;margin-top:8px}#attr td{padding:6px 0;border-bottom:1px solid var(--line)}
+#attr td:first-child{color:var(--mut);text-transform:capitalize}#attr td:last-child{text-align:right;font-weight:600}
+#attr .x{position:absolute;top:10px;right:10px;border:0;background:rgba(0,0,0,.06);width:24px;height:24px;border-radius:50%;cursor:pointer;color:var(--mut)}
+
+#tl{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;width:min(980px,calc(100% - 24px));padding:12px 18px 10px;z-index:5}
+.ctl{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.play{width:36px;height:36px;border-radius:50%;border:0;background:var(--acc);color:#fff;cursor:pointer;display:grid;place-items:center}
+.play:hover{filter:brightness(1.1)}
+.now{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font:600 13px var(--font);cursor:pointer}
+.now:hover{border-color:var(--acc);color:var(--acc)}
+.sel{font-weight:600;font-variant-numeric:tabular-nums}.sel small{color:var(--mut);font-weight:500;margin-left:6px}
+.leg{margin-left:auto;font-size:12px;color:var(--mut);display:flex;gap:12px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#plot{position:relative;height:84px;margin-top:8px;cursor:ew-resize;touch-action:none;user-select:none}
+#plot svg{width:100%;height:100%;display:block}
+#days{position:relative;height:16px;font-size:11px;color:var(--mut)}
+#days span{position:absolute;transform:translateX(-50%)}
+#toast{position:absolute;top:80px;left:50%;transform:translateX(-50%);padding:9px 18px;border-radius:999px;font-weight:500;font-size:13px;z-index:20;display:none}
+@media(max-width:900px){#env{display:none}.leg{display:none}.title small{display:none}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<header id="top">
+  <div class="card title"><div class="mark">IKN</div><div><b>Digital Twin KIPP IKN</b><small>Kawasan Inti Pusat Pemerintahan, Nusantara</small></div></div>
+  <div class="card bar">
+    <button class="chip" id="c-ortho" aria-pressed="true">Orthophoto</button>
+    <button class="chip" id="c-terrain" aria-pressed="true">Terrain</button>
+    <button class="chip" id="c-bld" aria-pressed="true">Bangunan <span id="bld-n"></span></button>
+    <button class="chip" id="c-stn" aria-pressed="true">Stasiun</button>
+    <button class="chip" id="c-flood" aria-pressed="false">Banjir</button>
+    <span class="sep"></span>
+    <button class="chip" id="c-hill" aria-pressed="false">Hillshade</button>
+    <button class="chip" id="c-slope" aria-pressed="false">Slope</button>
+    <button class="chip" id="c-kontur" aria-pressed="false">Kontur</button>
+    <span class="sep"></span>
+    <div class="seg" id="bm"><button data-bm="sat" class="on">Satelit</button><button data-bm="osm">OSM</button></div>
+    <button class="icon" id="home" title="Kembali ke kawasan" aria-label="Kembali ke kawasan">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></button>
+  </div>
+  <div class="card clock"><span class="dot"></span><span id="clock">--:--:--</span><span style="color:var(--mut);font-weight:500">WITA</span></div>
+</header>
+
+<aside id="env" class="card">
+  <h2>Kondisi lingkungan <span class="tag live" id="tag">LIVE</span></h2>
+  <div class="when" id="when">-</div>
+  <div class="temp"><span id="temp">-</span><span>°C</span></div>
+  <div class="grid">
+    <div class="m"><small>Kelembapan</small><b id="rh">-</b></div>
+    <div class="m"><small>Curah hujan</small><b id="rain">-</b></div>
+    <div class="m" style="grid-column:span 2"><small>Angin</small>
+      <b><svg id="wdir" width="14" height="14" viewBox="0 0 24 24" fill="#0071e3" style="vertical-align:-1px;margin-right:4px"><path d="M12 2l7 18-7-4-7 4z"/></svg><span id="wspd">-</span></b></div>
+  </div>
+  <div class="sec"><h2>Kualitas udara</h2>
+    <div class="row"><span>US AQI</span><b><span id="aqi">-</span><span class="badge" id="aqi-t"></span></b></div>
+    <div class="row"><span>PM2.5</span><b id="pm25">-</b></div>
+    <div class="row"><span>PM10</span><b id="pm10">-</b></div>
+  </div>
+  <div class="sec" id="tt-box"><h2>Lalu lintas</h2>
+    <div class="row"><span>Kecepatan</span><b id="tt-v">-</b></div>
+    <div class="row"><span>Kelancaran</span><b id="tt-r">-</b></div>
+  </div>
+  <div class="sec src">Diperbarui <b id="upd">-</b> · berikutnya <b id="next">-</b><br>Sumber: Open-Meteo Forecast &amp; Air Quality API<span id="tt-src"></span></div>
+  <button class="btn" id="refresh">Perbarui sekarang</button>
+  <div id="status"></div>
+</aside>
+
+<div id="toast" class="card" role="status"></div>
+<div id="left">
+  <aside id="flood" class="card">
+    <h2>Simulasi genangan banjir</h2>
+    <div class="lvl"><b id="f-lvl">-</b><span> m</span></div>
+    <div class="when">Tinggi muka air (acuan sama dengan DTM)</div>
+    <input type="range" id="f-range" min="0" max="10" step="0.1" value="0" disabled aria-label="Tinggi muka air">
+    <div class="fbtns"><button class="btn" id="f-play">▶ Naikkan air</button><button class="btn" id="f-reset">Reset</button></div>
+    <div id="f-msg"></div>
+    <div class="sec"><h2>Dampak pada bangunan</h2>
+      <div class="row"><span>Tergenang</span><b id="f-n">-</b></div>
+      <div class="row"><span>Kedalaman maks.</span><b id="f-d">-</b></div>
+      <div id="f-list" class="src"></div></div>
+    <div class="sec src">Model sederhana (bathtub): air mengisi semua area yang lebih rendah dari tinggi muka air, tanpa memperhitungkan aliran, debit, atau penghalang. Cocok untuk visualisasi skenario, bukan prediksi.</div>
+  </aside>
+  <aside id="attr" class="card"><button class="x" id="attr-x" aria-label="Tutup">✕</button><h2>Atribut objek</h2><table id="attr-t"></table></aside>
+</div>
+
+<section id="tl" class="card">
+  <div class="ctl">
+    <button class="play" id="play" aria-label="Putar timeline"></button>
+    <button class="now" id="now">Sekarang</button>
+    <div class="sel"><span id="sel-t">-</span><small id="sel-d"></small></div>
+    <div class="leg"><span><i style="background:var(--orange)"></i>Suhu</span><span><i style="background:var(--rain)"></i>Hujan</span><span><i style="background:var(--pm)"></i>PM2.5</span></div>
+  </div>
+  <div id="plot"><svg id="svg" viewBox="0 0 1000 84" preserveAspectRatio="none"></svg></div>
+  <div id="days"></div>
+</section>
+
+<script>
+/* ================= KONFIGURASI: ubah di sini ================= */
+const CONFIG = {
+  center: { lat: -0.97244, lon: 116.70624 },         // titik stasiun virtual & tujuan awal kamera
+  orthoTiles: 'data/ortho/{z}/{x}/{reverseY}.png',   // tiles TMS (Y terbalik). Kalau XYZ biasa, ganti {reverseY} dengan {y}
+  orthoMinZoom: 15, orthoMaxZoom: 19,
+  orthoWhiteCut: 0.08,                               // 0 = matikan. Naikkan (0.15) jika masih ada sisa putih; turunkan (0.03) jika atap putih ikut bolong
+  orthoBounds: [116.676, -1.002, 116.736, -0.943],   // [barat, selatan, timur, utara]
+  hillshadeTiles: 'data/hillshade/{z}/{x}/{reverseY}.png',   // tiles hillshade (hasil QGIS)
+  slopeTiles: 'data/slope/{z}/{x}/{reverseY}.png',           // tiles slope (hasil QGIS)
+  contours: 'data/konturr.geojson',                           // garis kontur (GeoJSON, EPSG:4326)
+  contourIndex: 25,                                          // kontur indeks (lebih tebal) tiap kelipatan 25 m
+  contourColor: '#ffd60a',                                   // warna kontur biasa (kode hex, atau rgba(r,g,b,alpha))
+  contourColorMajor: '#ff3b30',                              // warna kontur indeks (yang lebih tebal)
+  contourWidth: 1.2, contourWidthMajor: 2.4,                 // ketebalan garis (piksel)
+  analysisMinZoom: 15, analysisMaxZoom: 18,                  // rentang zoom tiles hillshade & slope
+  terrainIonId: 6231013,                                 // Asset ID terrain dari Cesium ion (0 = tidak dipakai)
+  ionToken: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IkU3MXJlWWpaOC1MUTNpa0UiLCJqdGkiOiIwNjhiMDk2Yy02MGRlLTRhNTItODZkNi0yMDFiNWU1OThlZDMiLCJpZCI6NTYwMzEwLCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoidW5kZWZpbmVkX2RlZmF1bHQiLCJpYXQiOjE3OTYwOTUwODJ9.WQy3Yw8avA2WE7ZF3wIzAmk-KWjI8IM0HtFXg1vyf1I',                                      // Access Token Cesium ion (hanya untuk terrainIonId)
+  terrainUrl: 'data/terrain',                        // alternatif: folder quantized-mesh lokal. Kosongkan ('') jika belum ada
+  buildings: 'data/bangunan.geojson',                // atribut: id, nama, tinggi, jenis
+  tomtomKey: '',                                     // opsional
+  refreshMinutes: 10,
+  tz: 'Asia/Makassar'
+};
+/* ============================================================= */
+const $ = id => document.getElementById(id);
+const setStatus = t => { $('status').innerHTML += t + '<br>'; };
+
+const viewer = new Cesium.Viewer('map', {
+  baseLayer: false, baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false,
+  navigationHelpButton: false, animation: false, timeline: false, fullscreenButton: false, infoBox: false, selectionIndicator: false
+});
+viewer.scene.globe.depthTestAgainstTerrain = true;
+
+/* ---- Peta dasar & orthophoto ---- */
+const sat = viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+  url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', maximumLevel: 17 }));
+const osm = viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({ url: 'https://tile.openstreetmap.org/' }));
+osm.show = false;
+const ortho = viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+  url: CONFIG.orthoTiles, minimumLevel: CONFIG.orthoMinZoom, maximumLevel: CONFIG.orthoMaxZoom,
+  rectangle: Cesium.Rectangle.fromDegrees(...CONFIG.orthoBounds), tilingScheme: new Cesium.WebMercatorTilingScheme() }));
+// area kosong orthophoto (putih dari QGIS) dibuat transparan agar peta satelit tampak di bawahnya
+ortho.colorToAlpha = Cesium.Color.WHITE; ortho.colorToAlphaThreshold = CONFIG.orthoWhiteCut;
+
+/* ---- Terrain DTM (dicek dulu supaya globe tidak gagal tergambar) ---- */
+const flat = new Cesium.EllipsoidTerrainProvider();
+let dtm = null;
+function noTerrain(msg) { const c = $('c-terrain'); c.setAttribute('aria-pressed', 'false'); c.disabled = true; c.title = msg; }
+if (CONFIG.terrainIonId) {
+  Cesium.Ion.defaultAccessToken = CONFIG.ionToken;
+  Cesium.CesiumTerrainProvider.fromIonAssetId(CONFIG.terrainIonId)
+    .then(p => { dtm = p; viewer.terrainProvider = p; tryInitFlood(); })
+    .catch(() => noTerrain('Terrain dari Cesium ion gagal dimuat (cek Asset ID dan token)'));
+} else if (CONFIG.terrainUrl) {
+  fetch(CONFIG.terrainUrl + '/layer.json')
+    .then(r => { if (!r.ok) throw 0; return Cesium.CesiumTerrainProvider.fromUrl(CONFIG.terrainUrl); })
+    .then(p => { dtm = p; viewer.terrainProvider = p; tryInitFlood(); })
+    .catch(() => noTerrain('Terrain DTM belum ada'));
+} else noTerrain('Terrain DTM belum diatur');
+
+/* ---- Bangunan 3D (LOD1) ---- */
+const jenisColor = { gedung: '#ff453a', rumah: '#ff9f0a', Perkantoran: '#ff453a', Hunian: '#ff9f0a', Fasilitas: '#0a84ff' };
+let bldSource = null;
+Cesium.GeoJsonDataSource.load(CONFIG.buildings, { clampToGround: false }).then(ds => {
+  bldSource = ds; viewer.dataSources.add(ds);
+  ds.entities.values.forEach(e => {
+    const p = e.properties, h = Number(p.tinggi?.getValue() ?? 10), jenis = p.jenis?.getValue();
+    e.polygon.height = 0;
+    e.polygon.heightReference = Cesium.HeightReference.CLAMP_TO_GROUND;
+    e.polygon.extrudedHeight = h;
+    e.polygon.extrudedHeightReference = Cesium.HeightReference.RELATIVE_TO_GROUND;
+    e.polygon.material = Cesium.Color.fromCssColorString(jenisColor[jenis] || '#ff453a').withAlpha(0.96);
+    e.polygon.outline = false;
+  });
+  $('bld-n').textContent = '(' + ds.entities.values.length + ')';
+  tryInitFlood();
+  goHome(1.5);
+}).catch(() => { setStatus('bangunan.geojson tidak ditemukan. Jalankan lewat server lokal.'); goHome(0); });
+
+/* ---- Klik objek ---- */
+const attr = $('attr');
+viewer.screenSpaceEventHandler.setInputAction(m => {
+  const pk = viewer.scene.pick(m.position);
+  if (!pk || !pk.id || !pk.id.properties) { attr.style.display = 'none'; return; }
+  const pr = pk.id.properties;
+  $('attr-t').innerHTML = pr.propertyNames.map(k => {
+    let v = pr[k].getValue(); if (k === 'tinggi') v = Number(v).toFixed(1) + ' m';
+    return `<tr><td>${k}</td><td>${v}</td></tr>`; }).join('');
+  attr.style.display = 'block';
+}, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+$('attr-x').onclick = () => attr.style.display = 'none';
+
+/* ---- Stasiun virtual ---- */
+const station = viewer.entities.add({
+  position: Cesium.Cartesian3.fromDegrees(CONFIG.center.lon, CONFIG.center.lat, 40),
+  point: { heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, pixelSize: 13, color: Cesium.Color.fromCssColorString('#0071e3'), outlineColor: Cesium.Color.WHITE, outlineWidth: 3,
+           disableDepthTestDistance: Number.POSITIVE_INFINITY },
+  label: { heightReference: Cesium.HeightReference.RELATIVE_TO_GROUND, text: 'Memuat data...', font: '600 13px sans-serif', fillColor: Cesium.Color.fromCssColorString('#1d1d1f'),
+           showBackground: true, backgroundColor: Cesium.Color.WHITE.withAlpha(0.92), backgroundPadding: new Cesium.Cartesian2(9, 6),
+           pixelOffset: new Cesium.Cartesian2(0, -34), disableDepthTestDistance: Number.POSITIVE_INFINITY }
+});
+
+/* ---- Simulasi genangan banjir (model bathtub di atas DTM) ---- */
+const fl = { on: false, ready: false, level: 0, min: 0, max: 10, ground: [], state: [], timer: null };
+const water = viewer.entities.add({ show: false, rectangle: {
+  coordinates: Cesium.Rectangle.fromDegrees(...CONFIG.orthoBounds), height: 0,
+  material: Cesium.Color.fromCssColorString('#2f8cff').withAlpha(0.55) } });
+const FLOODED = Cesium.Color.fromCssColorString('#1f4fd8').withAlpha(0.96);
+const f1 = v => Number(v).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+function applyWater() { water.show = fl.on && fl.ready && viewer.terrainProvider === dtm; }
+function floodMsg() { $('f-msg').textContent = !dtm ? 'Simulasi butuh terrain DTM yang aktif (Cesium ion).' : (!fl.ready ? 'Menyiapkan data tinggi terrain...' : ''); }
+
+async function tryInitFlood() {
+  if (fl.ready || !dtm || !bldSource) return;
+  const ents = bldSource.entities.values, now = Cesium.JulianDate.now();
+  const pts = ents.map(e => Cesium.Cartographic.fromCartesian(
+    Cesium.BoundingSphere.fromPoints(e.polygon.hierarchy.getValue(now).positions).center));
+  let bw = 9, bs = 9, be = -9, bn = -9;
+  pts.forEach(c => { bw = Math.min(bw, c.longitude); be = Math.max(be, c.longitude); bs = Math.min(bs, c.latitude); bn = Math.max(bn, c.latitude); });
+  const px = (be - bw) * 0.4 + 2e-4, py = (bn - bs) * 0.4 + 2e-4, grid = [];
+  for (let i = 0; i < 20; i++) for (let j = 0; j < 20; j++)
+    grid.push(new Cesium.Cartographic(bw - px + (be - bw + 2 * px) * i / 19, bs - py + (bn - bs + 2 * py) * j / 19));
+  let res;
+  try { res = await Cesium.sampleTerrainMostDetailed(dtm, pts.concat(grid)); }
+  catch (e1) { try { res = await Cesium.sampleTerrain(dtm, 14, pts.concat(grid)); } catch (e2) { $('f-msg').textContent = 'Gagal membaca tinggi terrain.'; return; } }
+  fl.ground = res.slice(0, pts.length).map(c => c.height);
+  const hs = res.map(c => c.height).filter(Number.isFinite);
+  if (!hs.length) { $('f-msg').textContent = 'Tinggi terrain tidak terbaca.'; return; }
+  const lo = Math.min(...hs), hi = Math.max(...hs);
+  fl.min = Math.floor(lo); fl.max = Math.ceil(lo + (hi - lo) * 0.5);
+  ents.forEach(e => e._c0 = e.polygon.material);
+  const r = $('f-range'); r.min = fl.min; r.max = fl.max; r.step = 0.1; r.disabled = false;
+  fl.ready = true; setLevel(fl.min); floodMsg(); applyWater();
+}
+function setLevel(v) {
+  fl.level = v; $('f-range').value = v; $('f-lvl').textContent = f1(v);
+  water.rectangle.height = v; updateImpact();
+}
+function updateImpact() {
+  if (!fl.ready || !bldSource) return;
+  const ents = bldSource.entities.values; let n = 0, dmax = 0; const list = [];
+  ents.forEach((e, i) => {
+    const g = fl.ground[i], d = Number.isFinite(g) ? fl.level - g : -1, wet = fl.on && d > 0;
+    if (wet !== !!fl.state[i]) { fl.state[i] = wet; e.polygon.material = wet ? FLOODED : e._c0; }
+    if (wet) { n++; dmax = Math.max(dmax, d); list.push([e.properties.nama?.getValue() ?? ('Bangunan ' + (i + 1)), d]); }
+  });
+  $('f-n').textContent = n + ' dari ' + ents.length; $('f-d').textContent = n ? f1(dmax) + ' m' : '-';
+  list.sort((a, b) => b[1] - a[1]);
+  $('f-list').innerHTML = list.slice(0, 5).map(([nm, d]) => `<div><span>${nm}</span><b>${f1(d)} m</b></div>`).join('');
+}
+function stopFlood() { clearInterval(fl.timer); fl.timer = null; $('f-play').textContent = '▶ Naikkan air'; }
+$('c-flood').onclick = () => {
+  const b = $('c-flood'); fl.on = b.getAttribute('aria-pressed') !== 'true';
+  b.setAttribute('aria-pressed', fl.on); $('flood').style.display = fl.on ? 'block' : 'none';
+  if (!fl.on) stopFlood(); floodMsg(); updateImpact(); applyWater();
+};
+$('f-range').oninput = e => { stopFlood(); setLevel(+e.target.value); };
+$('f-reset').onclick = () => { stopFlood(); if (fl.ready) setLevel(fl.min); };
+$('f-play').onclick = () => {
+  if (!fl.ready) return floodMsg();
+  if (fl.timer) return stopFlood();
+  if (fl.level >= fl.max) setLevel(fl.min);
+  $('f-play').textContent = '❚❚ Jeda';
+  fl.timer = setInterval(() => {
+    const step = (fl.max - fl.min) / 200;
+    if (fl.level + step >= fl.max) { setLevel(fl.max); return stopFlood(); }
+    setLevel(fl.level + step);
+  }, 80);
+};
+
+/* ---- Layer analisis: hillshade, slope, kontur (dibuat dari DTM) ---- */
+const analysis = {};
+let toastT = null;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 6000); }
+function loadImg(src) { // 'ok' = ada isi, 'blank' = ada tapi kosong/putih, null = tidak ada
+  return new Promise(r => {
+    const i = new Image();
+    i.onload = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 16;
+        const x = c.getContext('2d'); x.drawImage(i, 0, 0, 16, 16);
+        const d = x.getImageData(0, 0, 16, 16).data; let n = 0;
+        for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 10 && Math.min(d[k], d[k + 1], d[k + 2]) < 245) n++;
+        r(n > 0 ? 'ok' : 'blank');
+      } catch (e) { r('ok'); }
+    };
+    i.onerror = () => r(null); i.src = src;
+  });
+}
+async function detectTiles(tpl) { // cari tiles di sekitar titik tengah: tebak arah sumbu Y dan rentang zoom
+  const alt = tpl.replace('{reverseY}', '{y}'), la = CONFIG.center.lat * Math.PI / 180; let blank = false;
+  for (const t of [tpl, alt]) {
+    const zs = [];
+    for (let z = 13; z <= 20; z++) {
+      const n = 2 ** z, x0 = Math.floor((CONFIG.center.lon + 180) / 360 * n);
+      const y0 = Math.floor((1 - Math.log(Math.tan(la) + 1 / Math.cos(la)) / Math.PI) / 2 * n), tests = [];
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        const y = y0 + dy;
+        tests.push(loadImg(t.replace('{z}', z).replace('{x}', x0 + dx).replace('{reverseY}', n - 1 - y).replace('{y}', y)));
+      }
+      const r = await Promise.all(tests);
+      if (r.includes('ok')) zs.push(z); else if (r.includes('blank')) blank = true;
+    }
+    if (zs.length) return { url: t, min: Math.min(...zs), max: Math.max(...zs) };
+  }
+  return blank ? { blank: true } : null;
+}
+function tileChip(id, key, tpl, alpha, label) {
+  const b = $(id);
+  b.onclick = async () => {
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', on);
+    if (!on) { if (analysis[key]) analysis[key].show = false; return; }
+    if (!analysis[key]) {
+      toast('Memeriksa tiles ' + label + '...');
+      const d = await detectTiles(tpl), folder = tpl.split('/{')[0];
+      if (!d || d.blank) {
+        b.setAttribute('aria-pressed', 'false');
+        toast(d ? 'Tiles ' + label + ' ada di ' + folder + ' tapi isinya kosong. Buat ulang di QGIS dengan layer ' + label + ' tampil dan layer lain dimatikan.'
+                : 'Tiles ' + label + ' tidak terbaca di ' + folder + '. Cek nama folder, isinya, dan rentang zoom.');
+        return;
+      }
+      const l = viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+        url: d.url, minimumLevel: d.min, maximumLevel: d.max,
+        rectangle: Cesium.Rectangle.fromDegrees(...CONFIG.orthoBounds), tilingScheme: new Cesium.WebMercatorTilingScheme() }));
+      l.alpha = alpha; analysis[key] = l;
+      toast(label + ' dimuat (zoom ' + d.min + '-' + d.max + ').');
+    }
+    analysis[key].show = true;
+  };
+}
+tileChip('c-hill', 'hill', CONFIG.hillshadeTiles, 0.65, 'hillshade');
+tileChip('c-slope', 'slope', CONFIG.slopeTiles, 0.6, 'slope');
+
+/* Kontur: digambar sekali ke kanvas lalu ditempel seperti peta (ringan, tanpa ribuan objek 3D) */
+async function buildContourLayer() {
+  const gj = await fetch(CONFIG.contours).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  let w = 999, s = 999, e = -999, n = -999; const lines = [];
+  for (const f of gj.features) {
+    const g = f.geometry; if (!g) continue;
+    const ls = g.type === 'MultiLineString' ? g.coordinates : g.type === 'LineString' ? [g.coordinates] : [];
+    for (const l of ls) { lines.push([l, f.properties?.ELEV]); for (const [x, y] of l) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); } }
+  }
+  if (!lines.length) throw new Error('tidak ada garis');
+  const k = 4096 / Math.max(e - w, n - s), cv = document.createElement('canvas');
+  cv.width = Math.ceil((e - w) * k); cv.height = Math.ceil((n - s) * k);
+  const cx = cv.getContext('2d'); cx.lineJoin = 'round'; cx.lineCap = 'round';
+  for (const major of [false, true]) {
+    cx.strokeStyle = major ? CONFIG.contourColorMajor : CONFIG.contourColor; cx.lineWidth = major ? CONFIG.contourWidthMajor : CONFIG.contourWidth; cx.beginPath();
+    for (const [l, el] of lines) {
+      if ((Number(el) % CONFIG.contourIndex === 0) !== major) continue;
+      l.forEach(([x, y], i) => i ? cx.lineTo((x - w) * k, (n - y) * k) : cx.moveTo((x - w) * k, (n - y) * k));
+    }
+    cx.stroke();
+  }
+  const prov = await Cesium.SingleTileImageryProvider.fromUrl(cv.toDataURL('image/png'), { rectangle: Cesium.Rectangle.fromDegrees(w, s, e, n) });
+  return viewer.imageryLayers.addImageryProvider(prov);
+}
+$('c-kontur').onclick = async () => {
+  const b = $('c-kontur'), on = b.getAttribute('aria-pressed') !== 'true';
+  b.setAttribute('aria-pressed', on);
+  if (!on) { if (analysis.kontur) analysis.kontur.show = false; return; }
+  if (!analysis.kontur) {
+    toast('Menggambar kontur...');
+    try { analysis.kontur = await buildContourLayer(); }
+    catch (e) { b.setAttribute('aria-pressed', 'false'); toast('Data kontur tidak terbaca (' + CONFIG.contours + ').'); return; }
+  }
+  analysis.kontur.show = true;
+};
+
+/* ---- Kontrol layer ---- */
+function chip(id, fn) { const b = $(id); b.onclick = () => { if (b.disabled) return; const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); fn(on); }; }
+chip('c-ortho', on => ortho.show = on);
+chip('c-bld', on => { if (bldSource) bldSource.show = on; });
+chip('c-stn', on => station.show = on);
+chip('c-terrain', on => { viewer.terrainProvider = (on && dtm) ? dtm : flat; applyWater(); });
+document.querySelectorAll('#bm button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#bm button').forEach(x => x.classList.toggle('on', x === b));
+  sat.show = b.dataset.bm === 'sat'; osm.show = b.dataset.bm === 'osm'; });
+function goHome(d = 1.5) {
+  viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(CONFIG.center.lon, CONFIG.center.lat - 0.008, 1500),
+    orientation: { heading: 0, pitch: Cesium.Math.toRadians(-40) }, duration: d });
+}
+$('home').onclick = () => goHome();
+
+/* ---- API: Open-Meteo (cuaca + kualitas udara) ---- */
+const { lat, lon } = CONFIG.center, TZ = encodeURIComponent(CONFIG.tz);
+const URL_WX = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+  `&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m` +
+  `&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m` +
+  `&past_days=1&forecast_days=3&wind_speed_unit=ms&timezone=${TZ}`;
+const URL_AQ = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}` +
+  `&current=pm2_5,pm10,us_aqi&hourly=pm2_5,pm10,us_aqi&past_days=1&forecast_days=3&timezone=${TZ}`;
+
+const fmt = (v, d = 1) => (v == null || isNaN(v)) ? '-' : Number(v).toFixed(d);
+const aqiInfo = v => v == null ? ['', '#ddd'] : v <= 50 ? ['Baik', '#30d158'] : v <= 100 ? ['Sedang', '#ffd60a'] : v <= 150 ? ['Sensitif', '#ff9f0a'] : ['Tidak sehat', '#ff453a'];
+const hhmm = d => d.toLocaleTimeString('id-ID', { timeZone: CONFIG.tz, hour12: false });
+function fmtTime(s) { // "2026-12-01T14:00" -> bagian tanggal & jam (tanpa konversi zona)
+  const [d, t] = s.split('T'), [y, m, dd] = d.split('-').map(Number);
+  const dt = new Date(y, m - 1, dd);
+  return { time: t.replace(':', '.') + ' WITA', date: dt.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' }), day: dt.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' }) };
+}
+
+let D = null, nowI = 0, sel = 0, nextAt = 0, timer = null;
+
+async function loadAll() {
+  try {
+    const [wx, aq] = await Promise.all([URL_WX, URL_AQ].map(u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })));
+    const key = wx.current.time.slice(0, 13) + ':00';
+    const i0 = wx.hourly.time.indexOf(key), a = Math.max(0, i0 - 24), b = Math.min(wx.hourly.time.length, i0 + 49);
+    const aqIdx = {}; aq.hourly.time.forEach((t, i) => aqIdx[t] = i);
+    const pick = arr => arr.slice(a, b), times = pick(wx.hourly.time), ai = times.map(t => aqIdx[t]);
+    const pa = k => ai.map(i => i == null ? null : aq.hourly[k][i]);
+    D = { times, t: pick(wx.hourly.temperature_2m), rh: pick(wx.hourly.relative_humidity_2m), rain: pick(wx.hourly.precipitation),
+          ws: pick(wx.hourly.wind_speed_10m), wd: pick(wx.hourly.wind_direction_10m), pm25: pa('pm2_5'), pm10: pa('pm10'), aqi: pa('us_aqi'),
+          cur: wx.current, curAq: aq.current };
+    nowI = times.indexOf(key); if (nowI < 0) nowI = Math.min(24, times.length - 1);
+    drawChart(); stop(); render(nowI);
+    $('upd').textContent = hhmm(new Date());
+  } catch (e) { setStatus('Gagal ambil API cuaca/udara: ' + e.message); }
+  loadTraffic();
+  nextAt = Date.now() + CONFIG.refreshMinutes * 60000;
+}
+
+async function loadTraffic() {
+  if (!CONFIG.tomtomKey) { $('tt-box').style.display = 'none'; return; }
+  $('tt-src').textContent = ' & TomTom Traffic Flow API';
+  try {
+    const u = `https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?key=${CONFIG.tomtomKey}&point=${lat},${lon}`;
+    const f = (await fetch(u).then(r => r.json())).flowSegmentData;
+    $('tt-v').textContent = `${f.currentSpeed} km/j (normal ${f.freeFlowSpeed})`;
+    $('tt-r').textContent = Math.round(f.currentSpeed / f.freeFlowSpeed * 100) + ' %';
+  } catch (e) { setStatus('Gagal ambil API TomTom.'); }
+}
+
+/* ---- Render kondisi untuk jam terpilih ---- */
+function render(i) {
+  if (!D) return;
+  sel = Math.max(0, Math.min(D.times.length - 1, i));
+  const live = sel === nowI, c = D.cur, q = D.curAq;
+  const v = live ? { t: c.temperature_2m, rh: c.relative_humidity_2m, rain: c.precipitation, ws: c.wind_speed_10m, wd: c.wind_direction_10m, pm25: q.pm2_5, pm10: q.pm10, aqi: q.us_aqi }
+                 : { t: D.t[sel], rh: D.rh[sel], rain: D.rain[sel], ws: D.ws[sel], wd: D.wd[sel], pm25: D.pm25[sel], pm10: D.pm10[sel], aqi: D.aqi[sel] };
+  const ft = fmtTime(D.times[sel]), [aqT, aqC] = aqiInfo(v.aqi);
+  $('temp').textContent = fmt(v.t); $('rh').textContent = fmt(v.rh, 0) + ' %'; $('rain').textContent = fmt(v.rain) + ' mm';
+  $('wspd').textContent = fmt(v.ws) + ' m/s'; $('wdir').style.transform = `rotate(${(v.wd ?? 0) + 180}deg)`;
+  $('aqi').textContent = v.aqi ?? '-'; const bd = $('aqi-t'); bd.textContent = aqT; bd.style.background = aqC;
+  $('pm25').textContent = fmt(v.pm25) + ' µg/m³'; $('pm10').textContent = fmt(v.pm10) + ' µg/m³';
+  const tag = $('tag'); tag.textContent = live ? 'LIVE' : (sel < nowI ? 'RIWAYAT' : 'PRAKIRAAN'); tag.className = 'tag' + (live ? ' live' : '');
+  $('when').textContent = ft.date + ', ' + ft.time;
+  $('sel-t').textContent = ft.time; $('sel-d').textContent = ft.date;
+  station.label.text = `${fmt(v.t)}°C · RH ${fmt(v.rh, 0)}% · ${fmt(v.rain)} mm\nAngin ${fmt(v.ws)} m/s · AQI ${v.aqi ?? '-'} ${aqT}`;
+  const x = sel / (D.times.length - 1) * 1000;
+  cursor.setAttribute('x1', x); cursor.setAttribute('x2', x); dotT.setAttribute('cx', x); dotT.setAttribute('cy', yT(D.t[sel]));
+}
+
+/* ---- Timeline interaktif: klik/geser grafik, tombol putar ---- */
+const NS = 'http://www.w3.org/2000/svg', H = 84;
+let cursor, dotT, yT = () => 0;
+function drawChart() {
+  const n = D.times.length, svg = $('svg'), W = 1000;
+  const T = D.t, P = D.rain, Q = D.pm25.map(v => v ?? 0);
+  const tmin = Math.min(...T) - 1, tmax = Math.max(...T) + 1, pmax = Math.max(2, ...P), qmax = Math.max(1, ...Q);
+  const x = i => i / (n - 1) * W;
+  yT = v => H - 4 - (v - tmin) / (tmax - tmin) * (H - 14);
+  const yQ = v => H - 4 - v / qmax * (H - 14);
+  let s = '';
+  s += P.map((v, i) => `<rect x="${x(i) - 3}" y="${H - v / pmax * H * .55}" width="6" height="${v / pmax * H * .55}" rx="2" fill="#32a0ff" opacity=".75"/>`).join('');
+  s += `<polyline fill="none" stroke="#8e5cf7" stroke-width="1.6" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" points="${Q.map((v, i) => x(i) + ',' + yQ(v)).join(' ')}"/>`;
+  s += `<polyline fill="none" stroke="#ff7a1a" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${T.map((v, i) => x(i) + ',' + yT(v)).join(' ')}"/>`;
+  s += `<line x1="${x(nowI)}" x2="${x(nowI)}" y1="0" y2="${H}" stroke="#6e6e73" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`;
+  s += `<line id="cur" x1="0" x2="0" y1="0" y2="${H}" stroke="#0071e3" stroke-width="2" vector-effect="non-scaling-stroke"/><circle id="dotT" r="5" cx="0" cy="0" fill="#fff" stroke="#0071e3" stroke-width="2.5"/>`;
+  svg.innerHTML = s; cursor = $('cur'); dotT = $('dotT');
+  $('days').innerHTML = D.times.map((t, i) => t.endsWith('T00:00') || i === 0 ? `<span style="left:${i / (n - 1) * 100}%">${fmtTime(t).day}</span>` : '').join('')
+    + `<span style="left:${nowI / (n - 1) * 100}%;color:#0071e3;font-weight:600">sekarang</span>`;
+}
+const plot = $('plot'); let dragging = false;
+const idxAt = ev => { const r = plot.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * (D.times.length - 1)); };
+plot.addEventListener('pointerdown', ev => { if (!D) return; dragging = true; plot.setPointerCapture(ev.pointerId); stop(); render(idxAt(ev)); });
+plot.addEventListener('pointermove', ev => { if (dragging) render(idxAt(ev)); });
+plot.addEventListener('pointerup', () => dragging = false);
+window.addEventListener('keydown', e => { if (!D || e.target.tagName === 'INPUT') return; if (e.key === 'ArrowRight') { stop(); render(sel + 1); } if (e.key === 'ArrowLeft') { stop(); render(sel - 1); } if (e.key === ' ') { e.preventDefault(); toggle(); } });
+
+const ICON_PLAY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>';
+const ICON_PAUSE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+$('play').innerHTML = ICON_PLAY;
+function stop() { if (timer) { clearInterval(timer); timer = null; } $('play').innerHTML = ICON_PLAY; }
+function toggle() {
+  if (timer) return stop();
+  if (!D) return;
+  if (sel >= D.times.length - 1) render(0);
+  $('play').innerHTML = ICON_PAUSE;
+  timer = setInterval(() => { if (sel >= D.times.length - 1) return stop(); render(sel + 1); }, 300);
+}
+$('play').onclick = toggle;
+$('now').onclick = () => { stop(); render(nowI); };
+
+/* ---- Jam & auto-refresh ---- */
+setInterval(() => {
+  $('clock').textContent = hhmm(new Date());
+  const left = Math.max(0, Math.round((nextAt - Date.now()) / 1000));
+  $('next').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+  if (left === 0 && nextAt) { nextAt = 0; loadAll(); }
+}, 1000);
+$('refresh').onclick = loadAll;
+loadAll();
+</script>
+</body>
+</html>
